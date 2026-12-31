@@ -1,0 +1,190 @@
+units("mm")
+
+# Tron Bit Hologram Monolith Enclosure
+# Fits: Waveshare ESP32-C6-LCD-1.47 (36.4x20.3mm), 25.4mm beamsplitter cube,
+#       INMP441 MEMS mic (14mm dia), MAX98357A amp (19.5x18mm), 28mm round speaker.
+
+# === Overall Monolith Dimensions ===
+W = 36.0          # X width
+D = 44.0          # Y depth (-Y = front, +Y = back)
+H = 88.0          # Z height of main tower deck
+WALL = 2.4        # Solid printable wall (6 perimeters @ 0.4mm nozzle)
+
+# Beamsplitter cube (25.4mm + 0.4mm print clearance)
+CUBE = 25.4
+CUBE_CLR = 25.8
+CUBE_Y = -2.0     # Slight forward bias so 36.4mm ESP32-C6 reaches rear USB-C cleanly
+CRADLE_DEPTH = 2.4
+
+# Internal cavity & ESP32-C6-LCD-1.47 deck (36.4 x 20.3mm PCB)
+CAV_W = W - 2 * WALL              # 31.2mm
+CAV_D = D - 2 * WALL              # 39.2mm
+DECK_Z = H - CRADLE_DEPTH - 3.0   # 82.6mm (solid 3.0mm top baffle under cube)
+PCB_W = 20.8                      # 20.3 + 0.5mm clearance
+PCB_SHELF_Z = DECK_Z - 5.4        # 77.2mm
+
+# Corner M3 boss coordinates (fused solidly into all 4 inner corners down to z=0)
+BOSS_SZ = 6.8
+BOSS_X = CAV_W/2 - BOSS_SZ/2
+BOSS_Y = CAV_D/2 - BOSS_SZ/2
+_boss_pts = [(-BOSS_X, -BOSS_Y), (BOSS_X, -BOSS_Y), (-BOSS_X, BOSS_Y), (BOSS_X, BOSS_Y)]
+
+def cbore_hole(r_thru, r_head, depth_head, h_total, eps=0.6) = cyl(r_thru, h_total + 2*eps, z0=-eps) | add(cyl(r_head, depth_head + 2*eps, z0=-eps))
+
+# === 1. MAIN MONOLITH BODY (prints upright on z=0, zero supports) ===
+_outer = box(W, D, H, z0=0) | bevel("vertical", 2.2, segs=1)
+
+# Left & right cube retaining cheeks (grip ONLY the frosted left/right sides of the cube)
+_cheek_t = 2.8
+_cheek_h = 5.6
+_cheek_l = 22.0
+_cheek_x = CUBE_CLR / 2 + _cheek_t / 2
+_cheek_l_mesh = box(_cheek_t, _cheek_l, _cheek_h, at=(-_cheek_x, CUBE_Y, H + _cheek_h/2 - 0.6)) | bevel("top_rim", 0.9, segs=1)
+_cheek_r_mesh = box(_cheek_t, _cheek_l, _cheek_h, at=( _cheek_x, CUBE_Y, H + _cheek_h/2 - 0.6)) | bevel("top_rim", 0.9, segs=1)
+
+# Low front & back retention stops (1.4mm tall so clear front/back faces stay unobstructed)
+_stop_h = 1.4
+_stop_f = box(14.0, 2.4, _stop_h, at=(0, CUBE_Y - CUBE_CLR/2 - 1.2, H + _stop_h/2 - 0.4))
+_stop_b = box(14.0, 2.4, _stop_h, at=(0, CUBE_Y + CUBE_CLR/2 + 1.2, H + _stop_h/2 - 0.4))
+
+_body_raw = _outer | add(_cheek_l_mesh) | add(_cheek_r_mesh) | add(_stop_f) | add(_stop_b)
+
+# Cutouts & cavities
+_main_cavity = box(CAV_W, CAV_D, DECK_Z + 0.2, z0=-0.2)
+_cube_pocket = box(CUBE_CLR, CUBE_CLR, CRADLE_DEPTH + 1.2, at=(0, CUBE_Y, H - CRADLE_DEPTH/2 + 0.6))
+_lcd_window  = box(18.6, 24.4, 8.0, at=(0, CUBE_Y, H - CRADLE_DEPTH - 2.2))
+
+# Rear USB-C port cutout (+Y wall, z=76.2..82.6 -> 3.0mm solid bridge above it)
+_usbc_cut = box(11.6, WALL + 3.0, 6.4, at=(0, D/2 - WALL/2, PCB_SHELF_Z + 2.2))
+
+# Rear vertical USB-C cable channel (5.8mm wide x 2.4mm deep along outer +Y face, z=0..76.4)
+# Backed by an internal 12mm-wide x 2.4mm-thick spine so remaining wall stays a full 2.4mm.
+_rear_cable_groove = box(5.8, 3.0, 76.6, z0=-0.2, at=(0, D/2 - 0.9, 0))
+
+# Support-free 45-degree arched bottom-rear cable pass-through into internal cavity (z=0..6.8)
+_cable_arch_prof = [
+    (-3.2, -0.4),
+    ( 3.2, -0.4),
+    ( 3.2,  3.6),
+    ( 0.0,  6.8),
+    (-3.2,  3.6),
+]
+_rear_bottom_exit = extrude2d(_cable_arch_prof, D/2 - WALL - 3.6, D/2 + 1.0, plane="xz")
+
+# Upper front INMP441 microphone acoustic port (-Y wall, z=63mm)
+MIC_Z = 63.0
+_mic_port = cyl(1.9, WALL + 3.0, segs=24, axis=y, at=(0, -D/2 + WALL/2, MIC_Z))
+
+# Lower front Tron horizontal speaker grille (7 slots, z=17.5..38.5mm, -Y wall)
+SPK_Z = 28.0
+_grille_slots = [
+    box(21.0, WALL + 3.0, 1.9, at=(0, -D/2 + WALL/2, SPK_Z + (i - 3) * 3.5))
+    for i in range(7)
+]
+
+# Subtle Tron horizontal accent grooves on left/right outer walls (0.7mm deep, 1.6mm tall)
+_side_grooves = [
+    box(W + 1.0, D - 10.0, 1.6, at=(0, 0, 74.0)) | cut(box(W - 1.4, D + 2.0, 4.0, at=(0, 0, 74.0))),
+    box(W + 1.0, D - 10.0, 1.6, at=(0, 0, 52.0)) | cut(box(W - 1.4, D + 2.0, 4.0, at=(0, 0, 52.0))),
+]
+
+_body_hollow = (
+    _body_raw
+    | cut(_main_cavity)
+    | cut(_cube_pocket)
+    | cut(_lcd_window)
+    | cut(_usbc_cut)
+    | cut(_mic_port)
+    | cut(_grille_slots)
+    | cut(_side_grooves)
+)
+
+# === Support-free internal mounting features (all overlap inner walls by >=0.6mm) ===
+# 1) ESP32-C6 PCB side ledges with 45-degree printable underside ramps
+_ledge_proj = (CAV_W - PCB_W) / 2 + 1.2
+_ledge_t = 2.4
+_ledge_prof_l = [
+    (-CAV_W/2 - 0.8, PCB_SHELF_Z),
+    (-CAV_W/2 + _ledge_proj, PCB_SHELF_Z),
+    (-CAV_W/2 + _ledge_proj, PCB_SHELF_Z - _ledge_t),
+    (-CAV_W/2 - 0.8, PCB_SHELF_Z - _ledge_t - _ledge_proj),
+]
+_ledge_prof_r = [
+    ( CAV_W/2 + 0.8, PCB_SHELF_Z),
+    ( CAV_W/2 + 0.8, PCB_SHELF_Z - _ledge_t - _ledge_proj),
+    ( CAV_W/2 - _ledge_proj, PCB_SHELF_Z - _ledge_t),
+    ( CAV_W/2 - _ledge_proj, PCB_SHELF_Z),
+]
+_pcb_ledge_l = extrude2d(_ledge_prof_l, -15.5, 18.5, plane="xz")
+_pcb_ledge_r = extrude2d(_ledge_prof_r, -15.5, 18.5, plane="xz")
+
+# 2) Internal 28mm speaker retaining ring fused into inside of front wall (-Y)
+_spk_ring = pipe(16.0, 14.3, 4.4, segs=32) | rot(90, 0, 0) | move(0, -D/2 + WALL + 1.4, SPK_Z)
+
+# 3) Internal INMP441 (14mm dia) mic cradle ring fused into inside of front wall (-Y)
+_mic_ring = pipe(9.0, 7.3, 3.6, segs=24) | rot(90, 0, 0) | move(0, -D/2 + WALL + 1.0, MIC_Z)
+
+# 4) Internal MAX98357A vertical slide-in rails fused into +X inner wall
+_amp_rail_1 = box(3.4, 2.2, 24.0, at=(CAV_W/2 - 1.1,  10.2, 28.0))
+_amp_rail_2 = box(3.4, 2.2, 24.0, at=(CAV_W/2 - 1.1, -10.2, 28.0))
+
+# 5) Internal rear cable-channel backing spine (z=0..76.4mm, keeps full 2.4mm wall up to USB-C port)
+_rear_spine = box(12.0, 3.0, 76.4, z0=0, at=(0, CAV_D/2 - 0.9, 0))
+
+# 6) Four corner M3 screw bosses fused into corners from z=0..11mm (zero overhang!)
+_corner_bosses = [
+    box(BOSS_SZ + 0.8, BOSS_SZ + 0.8, 11.0, z0=0, at=(bx + (0.4 if bx > 0 else -0.4), by + (0.4 if by > 0 else -0.4), 0))
+    for (bx, by) in _boss_pts
+]
+_boss_bores = [
+    cyl(1.4, 9.2, segs=16, z0=-0.4, at=(bx, by, 0))
+    for (bx, by) in _boss_pts
+]
+
+monolith_body = (
+    _body_hollow
+    | add(_pcb_ledge_l) | add(_pcb_ledge_r)
+    | add(_spk_ring) | add(_mic_ring)
+    | add(_amp_rail_1) | add(_amp_rail_2)
+    | add(_rear_spine)
+    | add(_corner_bosses)
+    | cut(_rear_cable_groove)
+    | cut(_rear_bottom_exit)
+    | cut(_boss_bores)
+    | mat("matte_obsidian", color=(0.12, 0.13, 0.16), metallic=0.1, roughness=0.65)
+)
+
+# === 2. BOTTOM CAP (Flush M3-screwed base plate, prints flat, zero supports) ===
+CAP_T = 3.2
+LIP_H = 2.0
+LIP_CLR = 0.25
+
+_cap_base = box(W, D, CAP_T, z0=-CAP_T) | bevel("vertical", 2.2, segs=1)
+
+_lip_raw = box(CAV_W - 2*LIP_CLR, CAV_D - 2*LIP_CLR, LIP_H, z0=0) | cut(box(CAV_W - 5.2, CAV_D - 5.2, LIP_H + 1.0, z0=-0.5))
+_lip_notches = [
+    box(BOSS_SZ + 1.4, BOSS_SZ + 1.4, LIP_H + 1.2, z0=-0.4, at=(bx, by, 0))
+    for (bx, by) in _boss_pts
+]
+# Rear center notch in cap lip to clear the internal rear cable spine & bottom cable exit
+_lip_rear_notch = box(13.0, 6.0, LIP_H + 1.2, z0=-0.4, at=(0, CAV_D/2 - 1.0, 0))
+_cap_lip = _lip_raw | cut(_lip_notches) | cut(_lip_rear_notch)
+
+_cap_screw_holes = [
+    cbore_hole(1.65, 3.1, 1.9, CAP_T + 1.0) | move(bx, by, -CAP_T)
+    for (bx, by) in _boss_pts
+]
+
+bottom_cap = (
+    _cap_base
+    | add(_cap_lip)
+    | cut(_cap_screw_holes)
+    | mat("dark_slate", color=(0.18, 0.20, 0.25), metallic=0.15, roughness=0.6)
+)
+
+# === 3. REFERENCE 25.4mm BEAMSPLITTER CUBE (preview only, excluded from STL) ===
+_cube_z0 = H - CRADLE_DEPTH + 0.05
+cube_glass = (
+    box(CUBE, CUBE, CUBE, at=(0, CUBE_Y, _cube_z0 + CUBE/2))
+    | mat("optical_glass", color=(0.55, 0.88, 1.0), metallic=0.0, roughness=0.05, alpha=0.30, transmission=0.8)
+)

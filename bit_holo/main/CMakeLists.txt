@@ -1,0 +1,23 @@
+idf_component_register(
+    SRCS
+        "main.c"
+        "display.c"
+        "bit_renderer.c"
+        "audio.c"
+        "net_voice.c"
+    INCLUDE_DIRS
+        "."
+    REQUIRES
+        esp_lcd
+        esp_driver_spi
+        esp_driver_gpio
+        esp_driver_ledc
+        esp_driver_i2s
+        esp_timer
+        esp_wifi
+        esp_netif
+        esp_event
+        nvs_flash
+        json
+        esp_websocket_client
+)

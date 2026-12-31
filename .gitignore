@@ -1,0 +1,18 @@
+# ESP-IDF build outputs & local config (may contain Wi-Fi credentials)
+bit_holo/build/
+bit_holo/managed_components/
+bit_holo/sdkconfig
+bit_holo/sdkconfig.old
+
+# Desktop SDL2 simulator binary
+bit_holo/sim/bit_preview
+
+# Python virtualenv & caches
+server/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# OS / editor noise
+.DS_Store
+*.swp

@@ -1,0 +1,54 @@
+menu "Bit Hologram Voice Assistant"
+
+    config BIT_AUDIO_ENABLED
+        bool "Enable full-duplex I2S audio (INMP441 mic + MAX98357A speaker)"
+        default y
+        help
+            Enables I2S_NUM_0 full-duplex audio on GPIO0 (BCLK), GPIO1 (WS),
+            GPIO2 (DOUT to MAX98357A), and GPIO3 (DIN from INMP441).
+
+    config BIT_SPEAKER_VOLUME_PCT
+        int "Speaker software volume (0-100%)"
+        range 0 100
+        default 70
+        depends on BIT_AUDIO_ENABLED
+
+    config BIT_WIFI_ENABLED
+        bool "Enable Wi-Fi + AI WebSocket voice relay"
+        default y
+        help
+            Connects to Wi-Fi and streams voice audio to the Python AI relay server.
+            If Wi-Fi SSID is left blank, firmware automatically runs in offline demo mode.
+
+    config BIT_WIFI_SSID
+        string "Wi-Fi SSID"
+        default ""
+        depends on BIT_WIFI_ENABLED
+
+    config BIT_WIFI_PASSWORD
+        string "Wi-Fi Password"
+        default ""
+        depends on BIT_WIFI_ENABLED
+
+    config BIT_SERVER_URI
+        string "AI Relay WebSocket URI"
+        default "ws://192.168.1.100:8765/ws"
+        depends on BIT_WIFI_ENABLED
+        help
+            WebSocket endpoint of server/bit_server.py (e.g., ws://192.168.1.50:8765/ws).
+
+    config BIT_VAD_ENABLED
+        bool "Enable hands-free energy VAD (in addition to BOOT push-to-talk)"
+        default n
+        depends on BIT_WIFI_ENABLED && BIT_AUDIO_ENABLED
+        help
+            When enabled, speaking above the RMS threshold automatically starts streaming
+            without holding the BOOT button.
+
+    config BIT_VAD_THRESHOLD
+        int "VAD RMS threshold (16-bit PCM)"
+        range 100 10000
+        default 900
+        depends on BIT_VAD_ENABLED
+
+endmenu
